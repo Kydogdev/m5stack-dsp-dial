@@ -1,0 +1,1781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SixTen Dial — USB WebSerial Configurator &amp; Web Flasher</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  :root {
+    --bg: #0c0f14;
+    --card: #151a23;
+    --card2: #1b222e;
+    --border: #263042;
+    --text: #e8eef7;
+    --muted: #8b98ae;
+    --accent: #00d4ff;
+    --accent-dim: rgba(0, 212, 255, 0.14);
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --err: #ef4444;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(12, 15, 20, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 18px;
+    letter-spacing: 0.4px;
+  }
+  .badge {
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-weight: 600;
+    background: #232c3d;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .badge .dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--muted);
+  }
+  .badge.ok { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+  .badge.ok .dot { background: var(--ok); }
+  .badge.warn { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+  .badge.warn .dot { background: var(--warn); }
+  .badge.err { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+  .badge.err .dot { background: var(--err); }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card2);
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+  }
+  button:hover:not(:disabled) { background: #242e3f; border-color: #3a4a66; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary {
+    background: linear-gradient(135deg, #00b8e6, #0088cc);
+    border-color: #00c4f0;
+    color: #04121a;
+  }
+  button.primary:hover:not(:disabled) { background: linear-gradient(135deg, #22cfff, #009ce8); }
+  button.success {
+    background: rgba(34, 197, 94, 0.18);
+    border-color: rgba(34, 197, 94, 0.5);
+    color: #86efac;
+  }
+  button.danger {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(239, 68, 68, 0.45);
+    color: #fca5a5;
+  }
+  button.sm { padding: 5px 10px; font-size: 12px; }
+
+  .banner {
+    margin: 12px 20px 0;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .banner.show { display: flex; }
+  .banner.info { background: var(--accent-dim); border: 1px solid rgba(0, 212, 255, 0.35); color: #bae6fd; }
+  .banner.ok { background: rgba(34, 197, 94, 0.15); border: 1px solid rgba(34, 197, 94, 0.4); color: #bbf7d0; }
+  .banner.err { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #fecaca; }
+
+  .layout {
+    max-width: 1340px;
+    margin: 0 auto;
+    padding: 18px 20px 48px;
+    display: grid;
+    grid-template-columns: 330px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: 1fr; }
+    .sim-col { position: static !important; }
+  }
+  .sim-col {
+    position: sticky;
+    top: 76px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .card h2 {
+    margin: 0 0 12px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #f3f7ff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .card h2 .sub { font-size: 12px; font-weight: 500; color: var(--muted); }
+  .cards { display: flex; flex-direction: column; gap: 16px; }
+
+  /* Dial Bezel & Canvas */
+  .bezel-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 6px 0 8px;
+  }
+  .bezel {
+    width: 276px;
+    height: 276px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 25%, #3c4657, #1a202a 58%, #0c0f15 100%);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65), inset 0 2px 4px rgba(255, 255, 255, 0.14),
+                inset 0 -3px 8px rgba(0, 0, 0, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .bezel::after {
+    content: "";
+    position: absolute;
+    inset: 10px;
+    border-radius: 50%;
+    border: 2px solid #090b0f;
+    pointer-events: none;
+  }
+  #dialCanvas {
+    width: 240px;
+    height: 240px;
+    border-radius: 50%;
+    background: #000;
+    display: block;
+    box-shadow: 0 0 0 2px #05070a;
+  }
+
+  .sim-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .sim-tabs button {
+    padding: 6px 4px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .sim-tabs button.active {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .sim-tabs button.disabled-mode { opacity: 0.35; }
+
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; }
+  @media (max-width: 640px) {
+    .grid2, .grid3 { grid-template-columns: 1fr; }
+  }
+
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #c2cee0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .field label .val { color: var(--accent); font-variant-numeric: tabular-nums; }
+  .hint { font-size: 11px; color: var(--muted); }
+
+  input[type="text"], input[type="number"], select {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #0f141c;
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 10px;
+    background: #10151e;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .toggle-row .t-title { font-size: 13px; font-weight: 600; }
+  .toggle-row .t-desc { font-size: 11px; color: var(--muted); }
+
+  /* Pill selectors (Modes & Sub Channels) */
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill {
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #10151e;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.15s;
+  }
+  .pill.on {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .ch-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+  }
+  .ch-grid .pill { text-align: center; padding: 8px 4px; font-size: 12px; }
+
+  /* Reorderable mode list */
+  .mode-list { display: flex; flex-direction: column; gap: 6px; }
+  .mode-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    background: #10151e;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: grab;
+    user-select: none;
+    transition: border-color 0.15s, background 0.15s, opacity 0.15s;
+  }
+  .mode-row.on { border-color: rgba(0, 212, 255, 0.35); }
+  .mode-row.off { opacity: 0.52; }
+  .mode-row.dragging { opacity: 0.35; border-style: dashed; }
+  .mode-row.drag-over { border-color: var(--accent); background: rgba(0, 212, 255, 0.08); }
+  .mode-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .mode-grip { color: var(--muted); font-size: 14px; letter-spacing: -1px; cursor: grab; }
+  .mode-swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .mode-name { font-size: 13px; font-weight: 600; }
+  .mode-home {
+    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+    padding: 2px 6px; border-radius: 4px; background: var(--accent-dim); color: var(--accent);
+  }
+  .mode-btns { display: flex; align-items: center; gap: 4px; }
+  .mode-btns button { padding: 3px 8px; font-size: 12px; min-width: 28px; }
+
+  /* Color pickers */
+  .color-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 10px;
+  }
+  .color-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    background: #10151e;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .color-item input[type="color"] {
+    width: 30px;
+    height: 30px;
+    border: none;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+  }
+  .color-item .c-meta { display: flex; flex-direction: column; min-width: 0; }
+  .color-item .c-name { font-size: 12px; font-weight: 600; }
+  .color-item .c-hex { font-size: 11px; color: var(--muted); font-family: monospace; }
+
+  /* BLE Scanner table */
+  .dsp-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    background: #10151e;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 12px;
+  }
+  .dev-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+    max-height: 240px;
+    overflow-y: auto;
+  }
+  .dev-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    background: #10151e;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .dev-row.match { border-color: rgba(0, 212, 255, 0.5); background: rgba(0, 212, 255, 0.06); }
+  .dev-row .mac { font-family: monospace; font-size: 12px; color: var(--muted); }
+  .test-res {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    display: none;
+  }
+  .test-res.show { display: block; }
+  .test-res.ok { background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.45); color: #bbf7d0; }
+  .test-res.err { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45); color: #fecaca; }
+
+  /* Serial log */
+  details.log-box summary {
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    user-select: none;
+  }
+  #logOut {
+    margin-top: 10px;
+    background: #080b10;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    height: 180px;
+    overflow-y: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    color: #9fb0c8;
+    white-space: pre-wrap;
+  }
+  .divider { height: 1px; background: var(--border); margin: 12px 0; }
+  .muted { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>SixTen Dial Configurator</h1>
+    <span id="connBadge" class="badge"><span class="dot"></span>Disconnected (Preview Mode)</span>
+  </div>
+  <div class="toolbar">
+    <button id="btnConnect" class="primary">Connect USB Dial</button>
+    <button id="btnSave" class="success" disabled>Save to Dial</button>
+    <button id="btnSaveExit" class="primary" disabled>Save &amp; Exit Config</button>
+    <button id="btnExport">Export JSON</button>
+    <button id="btnImport">Import JSON</button>
+    <input id="fileImport" type="file" accept=".json,application/json" style="display:none">
+    <button id="btnReset" class="danger">Reset Defaults</button>
+  </div>
+</header>
+
+<div id="banner" class="banner info">
+  <span id="bannerText"></span>
+  <button class="sm" onclick="hideBanner()">Dismiss</button>
+</div>
+
+<div class="layout">
+  <!-- LEFT COLUMN: LIVE 240x240 DIAL SIMULATOR -->
+  <aside class="sim-col">
+    <div class="card">
+      <h2>Live Dial Preview <span class="sub">240 &times; 240</span></h2>
+      <div class="sim-tabs">
+        <button data-mode="0" class="active">Master</button>
+        <button data-mode="1">Sub</button>
+        <button data-mode="2">Memory</button>
+        <button data-mode="3">Media</button>
+      </div>
+      <div class="bezel-wrap">
+        <div class="bezel">
+          <canvas id="dialCanvas" width="240" height="240"></canvas>
+        </div>
+      </div>
+
+      <div class="field" id="simMemRow" style="margin-top:8px;display:none">
+        <label>Preview Memory Slot</label>
+        <div class="pills" id="simMemPills" style="gap:5px"></div>
+      </div>
+      <div class="field" style="margin-top:8px">
+        <label>Simulated Level <span class="val" id="simDbLbl">-12 dB</span></label>
+        <input id="simDb" type="range" min="-60" max="6" step="0.5" value="-12">
+      </div>
+      <div class="field" style="margin-top:8px">
+        <label>Simulated DSP Voltage <span class="val" id="simVoltLbl">13.8 V</span></label>
+        <input id="simVolt" type="range" min="10.5" max="15.2" step="0.1" value="13.8">
+      </div>
+      <div class="grid2" style="margin-top:10px">
+        <label class="toggle-row" style="padding:6px 8px">
+          <span class="t-title" style="font-size:12px">Muted</span>
+          <input id="simMute" type="checkbox">
+        </label>
+        <label class="toggle-row" style="padding:6px 8px">
+          <span class="t-title" style="font-size:12px">Dimmed</span>
+          <input id="simDim" type="checkbox">
+        </label>
+      </div>
+      <p class="hint" style="margin:10px 0 0">
+        All color, voltage size/location, sub channel, and mode changes preview live here — even before plugging in USB.
+      </p>
+    </div>
+  </aside>
+
+  <!-- RIGHT COLUMN: CONFIG CARDS -->
+  <main class="cards">
+
+    <!-- 1. DSP BLUETOOTH PICKER -->
+    <section class="card">
+      <h2>1. DSP Bluetooth Connection <span class="sub">BLE paused while configuring</span></h2>
+      <div class="dsp-box">
+        <div>
+          <div style="font-size:12px;color:var(--muted)">Saved SixTen DSP Address</div>
+          <div id="savedDspLbl" style="font-family:monospace;font-size:14px;font-weight:700">(Auto-scan — none saved)</div>
+        </div>
+        <div class="toolbar">
+          <button id="btnScan" disabled>Scan for DSPs</button>
+          <button id="btnTestDsp" disabled>Test Connect</button>
+          <button id="btnForgetDsp" class="danger sm" disabled>Forget DSP</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer">
+          <input id="chkScanAll" type="checkbox"> Show all nearby BLE devices (not just Car Music / AE30)
+        </label>
+        <span class="hint">Make sure the B2 phone app is disconnected before scanning or testing.</span>
+      </div>
+      <div id="testRes" class="test-res"></div>
+      <div id="devList" class="dev-list"></div>
+    </section>
+
+    <!-- 2. CLICK-THROUGH MODES & ANDROID MEDIA CONTROLLER -->
+    <section class="card">
+      <h2>2. Click-Through Features &amp; Android Media Controller</h2>
+      <div class="field">
+        <label>Enabled Modes &amp; Click-Through Order <span class="val">First enabled = Home screen</span></label>
+        <div class="mode-list" id="modeList"></div>
+        <span class="hint">Toggle modes on/off and drag rows (or use ↑/↓) to set the tap cycle order and boot/auto-return Home screen.</span>
+      </div>
+
+      <div class="divider"></div>
+      <div class="grid2" style="margin-bottom:12px">
+        <div class="field">
+          <label>Media Controller Connection</label>
+          <select id="mediaTransport">
+            <option value="0" selected>USB HID Only (Wired — No BLE HID)</option>
+            <option value="1">Bluetooth LE Only (Wireless HID)</option>
+            <option value="2">Both (USB HID + Bluetooth LE)</option>
+          </select>
+          <span class="hint">USB HID Only leaves 100% of BLE dedicated to the SixTen DSP (zero pairing needed)</span>
+        </div>
+        <div class="field">
+          <label>Media Mode Long-Press</label>
+          <select id="mediaLongAction">
+            <option value="0">Play / Pause</option>
+            <option value="1">Android Media Mute</option>
+            <option value="2">DSP Master Mute</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid2" id="bleHidRow">
+        <div class="field">
+          <label>Android BLE Device Name</label>
+          <input id="bleName" type="text" maxlength="23" value="SixTen Dial">
+          <span class="hint">Shown in Android Bluetooth settings (used for BLE / Both)</span>
+        </div>
+        <div class="field">
+          <label>Android Pairing Bonds <span class="val" id="bondCountLbl">0</span></label>
+          <button id="btnClearBonds" class="danger" disabled>Clear Android Bonds</button>
+          <span class="hint">Use if switching phones or re-pairing over BLE</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. AUDIO, SAFETY & SUBWOOFER CHANNELS -->
+    <section class="card">
+      <h2>3. Audio Limits, Safety &amp; Subwoofer Channels</h2>
+      <div class="grid2">
+        <div class="field">
+          <label>Max Master Volume <span class="val" id="masterMaxLbl">0 dB</span></label>
+          <input id="masterMaxDb" type="range" min="-20" max="6" step="1" value="0">
+          <span class="hint">Allows positive (+) gain up to +6 dB (DSP hardware limit)</span>
+        </div>
+        <div class="field">
+          <label>Max Sub Volume <span class="val" id="subMaxLbl">+6 dB</span></label>
+          <input id="subMaxDb" type="range" min="-20" max="6" step="1" value="6">
+          <span class="hint">Highest level the knob will set for subwoofer channels</span>
+        </div>
+      </div>
+
+      <div class="grid3" style="margin-top:12px">
+        <div class="field">
+          <label>Volume Step per Click</label>
+          <select id="stepCdb">
+            <option value="50">0.5 dB (Fine)</option>
+            <option value="100" selected>1.0 dB (Standard)</option>
+            <option value="200">2.0 dB (Fast)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Jump-Confirm Rise Limit <span class="val" id="jumpLbl">+6 dB</span></label>
+          <input id="jumpConfirmDb" type="range" min="0" max="20" step="1" value="6">
+          <span class="hint">0 = disabled (no confirmation prompt)</span>
+        </div>
+        <div class="field">
+          <label>Jump-Confirm Timeout <span class="val" id="jumpToLbl">5 s</span></label>
+          <input id="jumpConfirmTimeoutMs" type="range" min="1000" max="15000" step="1000" value="5000">
+        </div>
+      </div>
+
+      <div class="divider"></div>
+      <div class="field">
+        <label>Subwoofer Channels (CH1 – CH12) <span class="val" id="subChSummary">CH9 + CH10</span></label>
+        <div class="ch-grid" id="subChGrid"></div>
+        <span class="hint">CH1–CH10 for SixTen, CH1–CH12 for Six12. Relative level offset, mute, and phase are preserved on every selected channel (12-channel reads are only used if CH11 or CH12 is selected).</span>
+      </div>
+      <div class="divider"></div>
+      <div class="field">
+        <label>Memory Preset Names (Memory 1 – 6) <span class="val">Blank = use name stored in DSP</span></label>
+        <div class="grid3" id="memNameGrid" style="margin-top:4px"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:6px">
+          <span class="hint">Leave blank to keep whatever name is saved in your DSP, or type a custom label (up to 20 chars) to override it on the Dial.</span>
+          <button type="button" id="btnClearMemNames" class="sm">Clear Overrides</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. SCREEN & POWER -->
+    <section class="card">
+      <h2>4. Screen &amp; Power Timeouts</h2>
+      <div class="toggle-row" style="margin-bottom:12px">
+        <div>
+          <div class="t-title">Screen Always On</div>
+          <div class="t-desc">Prevents the screen from ever going black (auto-dim still works if enabled below)</div>
+        </div>
+        <input id="screenAlwaysOn" type="checkbox">
+      </div>
+
+      <div class="grid2">
+        <div class="field">
+          <label>Auto-Dim After Use <span class="val" id="dimIdleLbl">20 s</span></label>
+          <input id="dimIdleSec" type="range" min="0" max="300" step="5" value="20">
+          <span class="hint">0 = never dim</span>
+        </div>
+        <div class="field">
+          <label>Screen Black (Still On) Timeout <span class="val" id="screenOffLbl">60 s</span></label>
+          <input id="screenOffSec" type="range" min="0" max="600" step="5" value="60">
+          <span class="hint">0 = never turn black; first tap/turn wakes screen without changing volume</span>
+        </div>
+        <div class="field">
+          <label>Normal Brightness <span class="val" id="brightLbl">67%</span></label>
+          <input id="brightness" type="range" min="10" max="255" step="1" value="170">
+        </div>
+        <div class="field">
+          <label>Dim Brightness <span class="val" id="brightDimLbl">16%</span></label>
+          <input id="brightnessDim" type="range" min="5" max="255" step="1" value="40">
+        </div>
+        <div class="field">
+          <label>Mode Auto-Return to Home <span class="val" id="modeRetLbl">10 s</span></label>
+          <input id="modeReturnSec" type="range" min="0" max="120" step="5" value="10">
+          <span class="hint">0 = stay on chosen mode until tapped</span>
+        </div>
+        <div class="field">
+          <label>BLE Idle Disconnect <span class="val" id="discIdleLbl">Always Connected</span></label>
+          <input id="disconnectIdleSec" type="range" min="0" max="300" step="5" value="0">
+          <span class="hint">Set &gt; 0 (e.g. 30 s) to free DSP for the B2 phone app when idle</span>
+        </div>
+        <div class="field">
+          <label>Deep / Light Sleep Timeout <span class="val" id="sleepIdleLbl">Never</span></label>
+          <input id="sleepIdleSec" type="range" min="0" max="600" step="10" value="0">
+          <span class="hint">0 = never sleep (recommended for car USB power)</span>
+        </div>
+        <div class="field">
+          <label>Sleep Style (if Sleep &gt; 0)</label>
+          <select id="sleepStyle">
+            <option value="0">Auto (Power-off on battery / Light sleep on USB)</option>
+            <option value="1">Always Light Sleep (knob wakes on battery)</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. DSP VOLTAGE DISPLAY -->
+    <section class="card">
+      <h2>5. DSP Voltage Display</h2>
+      <div class="toggle-row" style="margin-bottom:12px">
+        <div>
+          <div class="t-title">Show DSP Supply Voltage on Screen</div>
+          <div class="t-desc">Reads real-time voltage directly from the SixTen DSP (0x2001)</div>
+        </div>
+        <input id="voltageEnabled" type="checkbox" checked>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label>Screen Location</label>
+          <select id="voltagePos">
+            <option value="0">Bottom (below status)</option>
+            <option value="1">Top (above big number)</option>
+            <option value="2">Under Value (replaces "dB" label)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Text Size</label>
+          <select id="voltageSize">
+            <option value="0">Small (12 pt)</option>
+            <option value="1">Medium (18 pt)</option>
+            <option value="2">Large (24 pt)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Low-Voltage Warning <span class="val" id="voltWarnLbl">11.8 V</span></label>
+          <input id="voltageWarnV" type="range" min="0" max="14.0" step="0.1" value="11.8">
+          <span class="hint">Turns amber/red below threshold (0 = off)</span>
+        </div>
+        <div class="field">
+          <label>Voltage Poll Interval <span class="val" id="voltPollLbl">5 s</span></label>
+          <input id="voltagePollSec" type="range" min="2" max="60" step="1" value="5">
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. DISPLAY COLORS & SOUND -->
+    <section class="card">
+      <h2>6. Display Colors &amp; Sound</h2>
+      <div class="field" style="margin-bottom:12px">
+        <label>Quick Theme Presets</label>
+        <div class="pills" id="themePresets"></div>
+      </div>
+      <div class="color-grid">
+        <label class="color-item"><input type="color" id="colMaster"><div class="c-meta"><span class="c-name">Master Accent</span><span class="c-hex" id="hex_colMaster"></span></div></label>
+        <label class="color-item"><input type="color" id="colSub"><div class="c-meta"><span class="c-name">Sub Accent</span><span class="c-hex" id="hex_colSub"></span></div></label>
+        <label class="color-item"><input type="color" id="colMem"><div class="c-meta"><span class="c-name">Memory Accent</span><span class="c-hex" id="hex_colMem"></span></div></label>
+        <label class="color-item"><input type="color" id="colMedia"><div class="c-meta"><span class="c-name">Media Accent</span><span class="c-hex" id="hex_colMedia"></span></div></label>
+        <label class="color-item"><input type="color" id="colVoltage"><div class="c-meta"><span class="c-name">Voltage Text</span><span class="c-hex" id="hex_colVoltage"></span></div></label>
+        <label class="color-item"><input type="color" id="colStatus"><div class="c-meta"><span class="c-name">Ready / Connected</span><span class="c-hex" id="hex_colStatus"></span></div></label>
+        <label class="color-item"><input type="color" id="colFg"><div class="c-meta"><span class="c-name">Main Text</span><span class="c-hex" id="hex_colFg"></span></div></label>
+        <label class="color-item"><input type="color" id="colTrack"><div class="c-meta"><span class="c-name">Arc Track</span><span class="c-hex" id="hex_colTrack"></span></div></label>
+        <label class="color-item"><input type="color" id="colBg"><div class="c-meta"><span class="c-name">Background</span><span class="c-hex" id="hex_colBg"></span></div></label>
+      </div>
+      <div class="divider"></div>
+      <div class="grid2">
+        <label class="toggle-row">
+          <div>
+            <div class="t-title">Buzzer Beeps</div>
+            <div class="t-desc">Short audio feedback on tap, mute &amp; confirm</div>
+          </div>
+          <input id="beep" type="checkbox" checked>
+        </label>
+        <div class="field">
+          <label>Beep Volume <span class="val" id="beepVolLbl">38%</span></label>
+          <input id="beepVolume" type="range" min="0" max="255" step="1" value="96">
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. INPUT & CONTROLS -->
+    <section class="card">
+      <h2>7. Input &amp; Knob Controls</h2>
+      <div class="grid2">
+        <label class="toggle-row">
+          <div>
+            <div class="t-title">Flip Knob Direction</div>
+            <div class="t-desc">Reverse clockwise / counter-clockwise</div>
+          </div>
+          <input id="encoderReverse" type="checkbox" checked>
+        </label>
+        <label class="toggle-row">
+          <div>
+            <div class="t-title">Touch-Screen Taps</div>
+            <div class="t-desc">Disable to prevent accidental screen brushes</div>
+          </div>
+          <input id="touchTaps" type="checkbox" checked>
+        </label>
+        <label class="toggle-row">
+          <div>
+            <div class="t-title">Single-Tap Cycles Modes</div>
+            <div class="t-desc">Off = multi-tap (1=Master, 2=Sub, 3=Mem, 4=Media)</div>
+          </div>
+          <input id="tapCycles" type="checkbox" checked>
+        </label>
+        <div class="field">
+          <label>Encoder Counts per Detent</label>
+          <select id="encoderCounts">
+            <option value="4" selected>4 (Standard M5Dial)</option>
+            <option value="2">2 (Half-step / sensitive)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Long-Press Duration <span class="val" id="longPressLbl">700 ms</span></label>
+          <input id="longPressMs" type="range" min="300" max="2000" step="50" value="700">
+        </div>
+        <div class="field">
+          <label>Multi-Tap Gap (if cycle off) <span class="val" id="tapGapLbl">350 ms</span></label>
+          <input id="tapGapMs" type="range" min="150" max="800" step="25" value="350">
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. ADVANCED BLE & SERIAL CONSOLE -->
+    <section class="card">
+      <h2>8. Advanced BLE &amp; Diagnostics</h2>
+      <div class="grid2">
+        <div class="field">
+          <label>DSP Advertised Name Prefix</label>
+          <input id="dspPrefix" type="text" maxlength="23" value="Car Music">
+        </div>
+        <div class="field">
+          <label>Accepted DSP ProId (Hex)</label>
+          <input id="allowedProid" type="text" maxlength="6" value="F135" placeholder="F135 or 0000 for Any">
+          <span class="hint">F135 = SixTen. Set to 0000 (or your Six12's ProId shown by Test Connect) to allow a Six12 with a different ProId.</span>
+        </div>
+        <div class="field">
+          <label>BLE Scan Duration <span class="val" id="scanMsLbl">3.0 s</span></label>
+          <input id="scanMs" type="range" min="1000" max="10000" step="500" value="3000">
+        </div>
+        <div class="field">
+          <label>BLE Connect Timeout <span class="val" id="bleToLbl">7.0 s</span></label>
+          <input id="bleConnectTimeoutMs" type="range" min="2000" max="15000" step="500" value="7000">
+        </div>
+        <div class="field">
+          <label>Link Connect Timeout <span class="val" id="linkToLbl">15.0 s</span></label>
+          <input id="linkConnectTimeoutMs" type="range" min="5000" max="30000" step="1000" value="15000">
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:12px;padding:12px;background:#10151e;border:1px solid var(--border);border-radius:8px">
+        <div style="flex:1;min-width:220px">
+          <div style="font-size:13px;font-weight:700">Install / Update Firmware (Browser Flasher)</div>
+          <div class="hint" id="flashHint">
+            Flash a brand-new M5Dial right from Chrome/Edge — no Python or PlatformIO needed!
+            Hold the small <strong>G0/Boot</strong> button on the orange StampS3 module while plugging in USB-C (screen stays black), then click <strong>Install Firmware</strong>.
+            Already running SixTen Dial? Click <strong>Reboot to Bootloader</strong> first, then click <strong>Install Firmware</strong>.
+          </div>
+        </div>
+        <div class="toolbar">
+          <button id="btnBootloader" class="danger" disabled>Reboot to Bootloader</button>
+          <esp-web-install-button id="webFlashBtn" manifest="firmware/manifest.json">
+            <button slot="activate" class="primary">Install Firmware</button>
+            <span slot="unsupported" class="muted">Use Chrome/Edge to flash</span>
+            <span slot="not-allowed" class="muted">Requires HTTPS (GitHub Pages)</span>
+          </esp-web-install-button>
+        </div>
+      </div>
+      <details class="log-box">
+        <summary>Serial Device Log Console</summary>
+        <div style="margin-top:8px;display:flex;justify-content:flex-end">
+          <button class="sm" onclick="document.getElementById('logOut').textContent=''">Clear Log</button>
+        </div>
+        <div id="logOut"></div>
+      </details>
+    </section>
+  </main>
+</div>
+
+<script>
+const DEFAULTS = {
+  enabledModes: 7, // Master(1) + Sub(2) + Memory(4)
+  modeOrder: [0, 1, 2, 3], // 0=Master, 1=Sub, 2=Memory, 3=Media
+  subChMask: 0x0300, // CH9 + CH10
+  mediaTransport: 0, // 0=USB HID only, 1=BLE HID, 2=Both
+  mediaLongAction: 0,
+  bleName: "SixTen Dial",
+  masterMaxDb: 0,
+  subMaxDb: 6,
+  stepCdb: 100,
+  jumpConfirmDb: 6,
+  jumpConfirmTimeoutMs: 5000,
+  dimIdleMs: 20000,
+  screenOffMs: 60000,
+  screenAlwaysOn: false,
+  brightness: 170,
+  brightnessDim: 40,
+  modeReturnMs: 10000,
+  disconnectIdleMs: 0,
+  sleepIdleMs: 0,
+  sleepStyle: 0,
+  voltageEnabled: true,
+  voltagePos: 0,
+  voltageSize: 0,
+  voltageWarnCv: 1180,
+  voltagePollMs: 5000,
+  colBg: "#000000",
+  colFg: "#FFFFFF",
+  colTrack: "#282828",
+  colMaster: "#00FFFF",
+  colSub: "#FF8C00",
+  colMem: "#B800FF",
+  colMedia: "#00E676",
+  colVoltage: "#80D8FF",
+  colStatus: "#00E640",
+  beep: true,
+  beepVolume: 96,
+  encoderReverse: true,
+  encoderCounts: 4,
+  touchTaps: true,
+  tapCycles: true,
+  tapGapMs: 350,
+  longPressMs: 700,
+  memNames: ["", "", "", "", "", ""],
+  dspPrefix: "Car Music",
+  allowedProid: "F135",
+  scanMs: 3000,
+  bleConnectTimeoutMs: 7000,
+  linkConnectTimeoutMs: 15000
+};
+
+const THEMES = [
+  { name: "Classic Cyan", colBg: "#000000", colFg: "#FFFFFF", colTrack: "#282828", colMaster: "#00FFFF", colSub: "#FF8C00", colMem: "#B800FF", colMedia: "#00E676", colVoltage: "#80D8FF", colStatus: "#00E640" },
+  { name: "OEM Red",      colBg: "#000000", colFg: "#FFFFFF", colTrack: "#301616", colMaster: "#FF2A2A", colSub: "#FF7B00", colMem: "#FF4081", colMedia: "#FF5252", colVoltage: "#FF8A80", colStatus: "#FF5252" },
+  { name: "BMW Amber",    colBg: "#000000", colFg: "#FFE0B2", colTrack: "#33210B", colMaster: "#FF8800", colSub: "#FFB300", colMem: "#FF6D00", colMedia: "#FFD54F", colVoltage: "#FFCC80", colStatus: "#FFB300" },
+  { name: "Audi Ice",     colBg: "#05070B", colFg: "#F5F9FF", colTrack: "#242D3D", colMaster: "#E2ECFF", colSub: "#FF3B30", colMem: "#64B5F6", colMedia: "#4FC3F7", colVoltage: "#B0C4DE", colStatus: "#82B1FF" },
+  { name: "Stealth Green",colBg: "#000000", colFg: "#E8FFE8", colTrack: "#142B18", colMaster: "#00E676", colSub: "#76FF03", colMem: "#00BFA5", colMedia: "#69F0AE", colVoltage: "#B9F6CA", colStatus: "#00E676" },
+  { name: "Synthwave",    colBg: "#090414", colFg: "#FFFFFF", colTrack: "#2B1845", colMaster: "#00F5FF", colSub: "#FF2A85", colMem: "#C04CFD", colMedia: "#FFE600", colVoltage: "#FF77E9", colStatus: "#00F5FF" }
+];
+
+let cfg = { ...DEFAULTS };
+let simMode = 0; // 0=Master, 1=Sub, 2=Memory, 3=Media
+let simMemIdx = 1; // 0..5 = Memory 1..6
+let dspReadNames = ["", "", "", "", "", ""];
+let savedDspAddr = "";
+let savedDspType = 0;
+
+// WebSerial state
+let port = null, reader = null, writer = null, readLoopRunning = false;
+let pendingCmds = new Map();
+let connected = false;
+
+const $ = (id) => document.getElementById(id);
+
+function showBanner(msg, type = "info") {
+  const b = $("banner");
+  b.className = "banner show " + type;
+  $("bannerText").textContent = msg;
+}
+function hideBanner() { $("banner").className = "banner"; }
+
+function appendLog(line) {
+  const el = $("logOut");
+  el.textContent += line + "\n";
+  if (el.textContent.length > 24000) el.textContent = el.textContent.slice(-18000);
+  el.scrollTop = el.scrollHeight;
+}
+
+const MODE_META = [
+  { id: 0, name: "Master Volume",           short: "Master", colorKey: "colMaster" },
+  { id: 1, name: "Subwoofer",               short: "Sub",    colorKey: "colSub" },
+  { id: 2, name: "Memory Presets",          short: "Memory", colorKey: "colMem" },
+  { id: 3, name: "Android Media (USB/BLE)", short: "Media",  colorKey: "colMedia" }
+];
+
+function sanitizeModeOrder(order) {
+  if (Array.isArray(order) && order.length === 4) {
+    const nums = order.map(Number);
+    const set = new Set(nums);
+    if (set.size === 4 && [0,1,2,3].every((n) => set.has(n))) return nums;
+  }
+  return [0, 1, 2, 3];
+}
+
+let dragIdx = -1;
+function renderModeList() {
+  cfg.modeOrder = sanitizeModeOrder(cfg.modeOrder);
+  const list = $("modeList");
+  list.innerHTML = "";
+  let firstEnabledFound = false;
+
+  cfg.modeOrder.forEach((modeId, pos) => {
+    const meta = MODE_META[modeId];
+    const bit = 1 << modeId;
+    const isOn = (cfg.enabledModes & bit) !== 0;
+    const isHome = isOn && !firstEnabledFound;
+    if (isHome) firstEnabledFound = true;
+
+    const row = document.createElement("div");
+    row.className = "mode-row " + (isOn ? "on" : "off");
+    row.draggable = true;
+    row.innerHTML = `
+      <div class="mode-left">
+        <span class="mode-grip" title="Drag to reorder">&#8942;&#8942;</span>
+        <input type="checkbox" ${isOn ? "checked" : ""}>
+        <span class="mode-swatch" style="background:${cfg[meta.colorKey]}"></span>
+        <span class="mode-name">${meta.name}</span>
+        ${isHome ? '<span class="mode-home">Home</span>' : ''}
+      </div>
+      <div class="mode-btns">
+        <button type="button" class="sm" ${pos === 0 ? "disabled" : ""} title="Move up">&uarr;</button>
+        <button type="button" class="sm" ${pos === 3 ? "disabled" : ""} title="Move down">&darr;</button>
+      </div>
+    `;
+
+    const chk = row.querySelector("input[type=checkbox]");
+    chk.onchange = () => {
+      const next = cfg.enabledModes ^ bit;
+      if (next === 0) { chk.checked = true; return; }
+      cfg.enabledModes = next;
+      if ((cfg.enabledModes & (1 << simMode)) === 0) {
+        for (const m of cfg.modeOrder) {
+          if (cfg.enabledModes & (1 << m)) { simMode = m; break; }
+        }
+      }
+      syncFormFromCfg();
+      drawSim();
+    };
+
+    const [btnUp, btnDn] = row.querySelectorAll("button");
+    btnUp.onclick = () => moveMode(pos, pos - 1);
+    btnDn.onclick = () => moveMode(pos, pos + 1);
+
+    row.ondragstart = (e) => {
+      dragIdx = pos;
+      row.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+    };
+    row.ondragend = () => {
+      dragIdx = -1;
+      row.classList.remove("dragging");
+      list.querySelectorAll(".drag-over").forEach((el) => el.classList.remove("drag-over"));
+    };
+    row.ondragover = (e) => { e.preventDefault(); row.classList.add("drag-over"); };
+    row.ondragleave = () => row.classList.remove("drag-over");
+    row.ondrop = (e) => {
+      e.preventDefault();
+      row.classList.remove("drag-over");
+      if (dragIdx >= 0 && dragIdx !== pos) moveMode(dragIdx, pos);
+    };
+
+    list.appendChild(row);
+  });
+}
+
+function moveMode(from, to) {
+  if (to < 0 || to > 3 || from === to) return;
+  const arr = [...cfg.modeOrder];
+  const [item] = arr.splice(from, 1);
+  arr.splice(to, 0, item);
+  cfg.modeOrder = arr;
+  syncFormFromCfg();
+  drawSim();
+}
+
+// ---- Build dynamic sub channel buttons & theme presets ----
+function initDynamicUi() {
+  const grid = $("subChGrid");
+  for (let i = 0; i < 12; i++) {
+    const d = document.createElement("div");
+    d.className = "pill";
+    d.dataset.ch = String(i);
+    d.textContent = "CH" + (i + 1);
+    d.onclick = () => {
+      const bit = 1 << i;
+      const next = cfg.subChMask ^ bit;
+      if (next === 0) return; // keep at least 1 channel
+      cfg.subChMask = next;
+      syncFormFromCfg();
+      drawSim();
+    };
+    grid.appendChild(d);
+  }
+
+  const memGrid = $("memNameGrid");
+  for (let i = 0; i < 6; i++) {
+    const wrap = document.createElement("div");
+    wrap.className = "field";
+    wrap.innerHTML = `<label>Memory ${i + 1}</label><input type="text" id="memName_${i}" maxlength="20" placeholder="DSP name / Memory ${i + 1}">`;
+    memGrid.appendChild(wrap);
+  }
+  const simMemPills = $("simMemPills");
+  for (let i = 0; i < 6; i++) {
+    const p = document.createElement("div");
+    p.className = "pill" + (i === simMemIdx ? " on" : "");
+    p.style.padding = "4px 9px";
+    p.style.fontSize = "12px";
+    p.textContent = "M" + (i + 1);
+    p.onclick = () => {
+      simMemIdx = i;
+      simMemPills.querySelectorAll(".pill").forEach((el, idx) => el.classList.toggle("on", idx === simMemIdx));
+      drawSim();
+    };
+    simMemPills.appendChild(p);
+  }
+
+  const tp = $("themePresets");
+  THEMES.forEach((t) => {
+    const b = document.createElement("button");
+    b.className = "sm";
+    b.textContent = t.name;
+    b.onclick = () => {
+      Object.assign(cfg, {
+        colBg: t.colBg, colFg: t.colFg, colTrack: t.colTrack,
+        colMaster: t.colMaster, colSub: t.colSub, colMem: t.colMem,
+        colMedia: t.colMedia, colVoltage: t.colVoltage, colStatus: t.colStatus
+      });
+      syncFormFromCfg();
+      drawSim();
+    };
+    tp.appendChild(b);
+  });
+
+  document.querySelectorAll(".sim-tabs button").forEach((b) => {
+    b.onclick = () => {
+      simMode = Number(b.dataset.mode);
+      updateSimTabs();
+      drawSim();
+    };
+  });
+}
+
+function fmtSubSummary(mask) {
+  const chs = [];
+  for (let i = 0; i < 12; i++) if (mask & (1 << i)) chs.push("CH" + (i + 1));
+  return chs.length ? chs.join(" + ") : "CH9 + CH10";
+}
+
+function fmtSubHeader(mask) {
+  const chs = [];
+  for (let i = 0; i < 12; i++) if (mask & (1 << i)) chs.push(i + 1);
+  if (chs.length === 1) return "SUB  CH" + chs[0];
+  if (chs.length === 2) return "SUB  CH" + chs[0] + "+" + chs[1];
+  if (chs.length > 2) return "SUB  " + chs.length + " CH";
+  return "SUB";
+}
+
+function updateSimTabs() {
+  const tabs = document.querySelector(".sim-tabs");
+  tabs.innerHTML = "";
+  sanitizeModeOrder(cfg.modeOrder).forEach((m) => {
+    const b = document.createElement("button");
+    b.dataset.mode = String(m);
+    b.textContent = MODE_META[m].short;
+    b.classList.toggle("active", m === simMode);
+    b.classList.toggle("disabled-mode", (cfg.enabledModes & (1 << m)) === 0);
+    b.onclick = () => { simMode = m; updateSimTabs(); drawSim(); };
+    tabs.appendChild(b);
+  });
+  $("simMemRow").style.display = simMode === 2 ? "flex" : "none";
+}
+
+function syncFormFromCfg() {
+  renderModeList();
+  if (!Array.isArray(cfg.memNames) || cfg.memNames.length !== 6) cfg.memNames = ["", "", "", "", "", ""];
+  for (let i = 0; i < 6; i++) {
+    const inp = $("memName_" + i);
+    if (inp) {
+      inp.value = cfg.memNames[i] || "";
+      inp.placeholder = dspReadNames[i] ? `DSP: ${dspReadNames[i]}` : `DSP name / Memory ${i + 1}`;
+    }
+  }
+  document.querySelectorAll("#subChGrid .pill").forEach((el) => {
+    el.classList.toggle("on", (cfg.subChMask & (1 << Number(el.dataset.ch))) !== 0);
+  });
+  $("subChSummary").textContent = fmtSubSummary(cfg.subChMask);
+
+  $("bleName").value = cfg.bleName;
+  $("mediaTransport").value = String(cfg.mediaTransport);
+  $("mediaLongAction").value = String(cfg.mediaLongAction);
+  $("bleHidRow").style.opacity = cfg.mediaTransport === 0 ? "0.45" : "1";
+
+  $("masterMaxDb").value = cfg.masterMaxDb;
+  $("masterMaxLbl").textContent = (cfg.masterMaxDb > 0 ? "+" : "") + cfg.masterMaxDb + " dB";
+  $("subMaxDb").value = cfg.subMaxDb;
+  $("subMaxLbl").textContent = (cfg.subMaxDb > 0 ? "+" : "") + cfg.subMaxDb + " dB";
+  $("stepCdb").value = String(cfg.stepCdb);
+  $("jumpConfirmDb").value = cfg.jumpConfirmDb;
+  $("jumpLbl").textContent = cfg.jumpConfirmDb === 0 ? "Off" : "+" + cfg.jumpConfirmDb + " dB";
+  $("jumpConfirmTimeoutMs").value = cfg.jumpConfirmTimeoutMs;
+  $("jumpToLbl").textContent = Math.round(cfg.jumpConfirmTimeoutMs / 1000) + " s";
+
+  $("screenAlwaysOn").checked = !!cfg.screenAlwaysOn;
+  $("dimIdleSec").value = Math.round(cfg.dimIdleMs / 1000);
+  $("dimIdleLbl").textContent = cfg.dimIdleMs ? Math.round(cfg.dimIdleMs / 1000) + " s" : "Off";
+  $("screenOffSec").value = Math.round(cfg.screenOffMs / 1000);
+  $("screenOffSec").disabled = !!cfg.screenAlwaysOn;
+  $("screenOffLbl").textContent = cfg.screenAlwaysOn ? "Disabled (Always On)" : (cfg.screenOffMs ? Math.round(cfg.screenOffMs / 1000) + " s" : "Never");
+  $("brightness").value = cfg.brightness;
+  $("brightLbl").textContent = Math.round(cfg.brightness * 100 / 255) + "%";
+  $("brightnessDim").value = cfg.brightnessDim;
+  $("brightDimLbl").textContent = Math.round(cfg.brightnessDim * 100 / 255) + "%";
+  $("modeReturnSec").value = Math.round(cfg.modeReturnMs / 1000);
+  $("modeRetLbl").textContent = cfg.modeReturnMs ? Math.round(cfg.modeReturnMs / 1000) + " s" : "Stay";
+  $("disconnectIdleSec").value = Math.round(cfg.disconnectIdleMs / 1000);
+  $("discIdleLbl").textContent = cfg.disconnectIdleMs ? Math.round(cfg.disconnectIdleMs / 1000) + " s" : "Always Connected";
+  $("sleepIdleSec").value = Math.round(cfg.sleepIdleMs / 1000);
+  $("sleepIdleLbl").textContent = cfg.sleepIdleMs ? Math.round(cfg.sleepIdleMs / 1000) + " s" : "Never";
+  $("sleepStyle").value = String(cfg.sleepStyle);
+
+  $("voltageEnabled").checked = !!cfg.voltageEnabled;
+  $("voltagePos").value = String(cfg.voltagePos);
+  $("voltageSize").value = String(cfg.voltageSize);
+  $("voltageWarnV").value = (cfg.voltageWarnCv / 100).toFixed(1);
+  $("voltWarnLbl").textContent = cfg.voltageWarnCv ? (cfg.voltageWarnCv / 100).toFixed(1) + " V" : "Off";
+  $("voltagePollSec").value = Math.round(cfg.voltagePollMs / 1000);
+  $("voltPollLbl").textContent = Math.round(cfg.voltagePollMs / 1000) + " s";
+
+  ["colBg","colFg","colTrack","colMaster","colSub","colMem","colMedia","colVoltage","colStatus"].forEach((k) => {
+    $(k).value = cfg[k];
+    $("hex_" + k).textContent = cfg[k].toUpperCase();
+  });
+
+  $("beep").checked = !!cfg.beep;
+  $("beepVolume").value = cfg.beepVolume;
+  $("beepVolLbl").textContent = Math.round(cfg.beepVolume * 100 / 255) + "%";
+  $("encoderReverse").checked = !!cfg.encoderReverse;
+  $("encoderCounts").value = String(cfg.encoderCounts);
+  $("touchTaps").checked = !!cfg.touchTaps;
+  $("tapCycles").checked = !!cfg.tapCycles;
+  $("tapGapMs").value = cfg.tapGapMs;
+  $("tapGapLbl").textContent = cfg.tapGapMs + " ms";
+  $("longPressMs").value = cfg.longPressMs;
+  $("longPressLbl").textContent = cfg.longPressMs + " ms";
+
+  $("dspPrefix").value = cfg.dspPrefix;
+  $("allowedProid").value = cfg.allowedProid || "0000";
+  $("scanMs").value = cfg.scanMs;
+  $("scanMsLbl").textContent = (cfg.scanMs / 1000).toFixed(1) + " s";
+  $("bleConnectTimeoutMs").value = cfg.bleConnectTimeoutMs;
+  $("bleToLbl").textContent = (cfg.bleConnectTimeoutMs / 1000).toFixed(1) + " s";
+  $("linkConnectTimeoutMs").value = cfg.linkConnectTimeoutMs;
+  $("linkToLbl").textContent = (cfg.linkConnectTimeoutMs / 1000).toFixed(1) + " s";
+
+  updateSimTabs();
+}
+
+function bindInputs() {
+  const on = (id, fn) => {
+    $(id).addEventListener("input", () => { fn(); syncFormFromCfg(); drawSim(); });
+    $(id).addEventListener("change", () => { fn(); syncFormFromCfg(); drawSim(); });
+  };
+  on("bleName", () => cfg.bleName = $("bleName").value);
+  on("mediaTransport", () => cfg.mediaTransport = Number($("mediaTransport").value));
+  on("mediaLongAction", () => cfg.mediaLongAction = Number($("mediaLongAction").value));
+  on("masterMaxDb", () => cfg.masterMaxDb = Number($("masterMaxDb").value));
+  on("subMaxDb", () => cfg.subMaxDb = Number($("subMaxDb").value));
+  on("stepCdb", () => cfg.stepCdb = Number($("stepCdb").value));
+  on("jumpConfirmDb", () => cfg.jumpConfirmDb = Number($("jumpConfirmDb").value));
+  on("jumpConfirmTimeoutMs", () => cfg.jumpConfirmTimeoutMs = Number($("jumpConfirmTimeoutMs").value));
+
+  on("screenAlwaysOn", () => cfg.screenAlwaysOn = $("screenAlwaysOn").checked);
+  on("dimIdleSec", () => cfg.dimIdleMs = Number($("dimIdleSec").value) * 1000);
+  on("screenOffSec", () => cfg.screenOffMs = Number($("screenOffSec").value) * 1000);
+  on("brightness", () => cfg.brightness = Number($("brightness").value));
+  on("brightnessDim", () => cfg.brightnessDim = Number($("brightnessDim").value));
+  on("modeReturnSec", () => cfg.modeReturnMs = Number($("modeReturnSec").value) * 1000);
+  on("disconnectIdleSec", () => cfg.disconnectIdleMs = Number($("disconnectIdleSec").value) * 1000);
+  on("sleepIdleSec", () => cfg.sleepIdleMs = Number($("sleepIdleSec").value) * 1000);
+  on("sleepStyle", () => cfg.sleepStyle = Number($("sleepStyle").value));
+
+  on("voltageEnabled", () => cfg.voltageEnabled = $("voltageEnabled").checked);
+  on("voltagePos", () => cfg.voltagePos = Number($("voltagePos").value));
+  on("voltageSize", () => cfg.voltageSize = Number($("voltageSize").value));
+  on("voltageWarnV", () => cfg.voltageWarnCv = Math.round(Number($("voltageWarnV").value) * 100));
+  on("voltagePollSec", () => cfg.voltagePollMs = Number($("voltagePollSec").value) * 1000);
+
+  ["colBg","colFg","colTrack","colMaster","colSub","colMem","colMedia","colVoltage","colStatus"].forEach((k) => {
+    on(k, () => cfg[k] = $(k).value.toUpperCase());
+  });
+
+  on("beep", () => cfg.beep = $("beep").checked);
+  on("beepVolume", () => cfg.beepVolume = Number($("beepVolume").value));
+  on("encoderReverse", () => cfg.encoderReverse = $("encoderReverse").checked);
+  on("encoderCounts", () => cfg.encoderCounts = Number($("encoderCounts").value));
+  on("touchTaps", () => cfg.touchTaps = $("touchTaps").checked);
+  on("tapCycles", () => cfg.tapCycles = $("tapCycles").checked);
+  on("tapGapMs", () => cfg.tapGapMs = Number($("tapGapMs").value));
+  on("longPressMs", () => cfg.longPressMs = Number($("longPressMs").value));
+
+  on("dspPrefix", () => cfg.dspPrefix = $("dspPrefix").value);
+  on("allowedProid", () => cfg.allowedProid = $("allowedProid").value.trim().toUpperCase());
+  on("scanMs", () => cfg.scanMs = Number($("scanMs").value));
+  on("bleConnectTimeoutMs", () => cfg.bleConnectTimeoutMs = Number($("bleConnectTimeoutMs").value));
+  on("linkConnectTimeoutMs", () => cfg.linkConnectTimeoutMs = Number($("linkConnectTimeoutMs").value));
+
+  for (let i = 0; i < 6; i++) {
+    const el = $("memName_" + i);
+    el.addEventListener("input", () => {
+      cfg.memNames[i] = el.value.slice(0, 20);
+      simMemIdx = i;
+      $("simMemPills").querySelectorAll(".pill").forEach((p, idx) => p.classList.toggle("on", idx === simMemIdx));
+      drawSim();
+    });
+  }
+  $("btnClearMemNames").onclick = () => {
+    cfg.memNames = ["", "", "", "", "", ""];
+    syncFormFromCfg();
+    drawSim();
+  };
+
+  ["simDb","simVolt","simMute","simDim"].forEach((id) => {
+    $(id).addEventListener("input", drawSim);
+    $(id).addEventListener("change", drawSim);
+  });
+}
+
+// ---- LIVE 240x240 ROUND M5DIAL CANVAS SIMULATOR (matches src/ui.cpp geometry) ----
+function drawSim() {
+  const cv = $("dialCanvas");
+  const ctx = cv.getContext("2d");
+  const CX = 120, CY = 120;
+  const DEG = Math.PI / 180;
+  const ARC_START = 135, ARC_SWEEP = 270;
+
+  const db = Number($("simDb").value);
+  const volt = Number($("simVolt").value);
+  const muted = $("simMute").checked;
+  const dimmed = $("simDim").checked;
+  $("simDbLbl").textContent = (db > 0 ? "+" : "") + (Number.isInteger(db) ? db : db.toFixed(1)) + " dB";
+  $("simVoltLbl").textContent = volt.toFixed(1) + " V";
+
+  const C_DIM = "#7B7F88", C_OK = cfg.colStatus || "#00E640", C_WARN = "#FFBE00", C_ERR = "#FF2222";
+
+  ctx.save();
+  ctx.clearRect(0, 0, 240, 240);
+  ctx.beginPath();
+  ctx.arc(CX, CY, 120, 0, Math.PI * 2);
+  ctx.clip();
+
+  ctx.fillStyle = cfg.colBg;
+  ctx.fillRect(0, 0, 240, 240);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  function fillArcRing(rOut, rIn, a0Deg, a1Deg, color) {
+    ctx.beginPath();
+    ctx.arc(CX, CY, rOut, a0Deg * DEG, a1Deg * DEG, false);
+    ctx.arc(CX, CY, rIn, a1Deg * DEG, a0Deg * DEG, true);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  function drawVoltage(allowUnder) {
+    if (!cfg.voltageEnabled) return;
+    const cvVal = Math.round(volt * 100);
+    let col = cfg.colVoltage;
+    if (cfg.voltageWarnCv > 0 && cvVal < cfg.voltageWarnCv) {
+      col = (cvVal + 60 < cfg.voltageWarnCv) ? C_ERR : C_WARN;
+    }
+    const sizes = [12, 18, 24];
+    const px = sizes[cfg.voltageSize] || 12;
+    let y = (cfg.voltageSize === 2) ? 215 : 219;
+    if (cfg.voltagePos === 1) y = 68;
+    else if (cfg.voltagePos === 2) y = allowUnder ? 158 : 218;
+    ctx.font = `700 ${px}px "DejaVu Sans", system-ui, sans-serif`;
+    ctx.fillStyle = col;
+    ctx.fillText(volt.toFixed(1) + "V", CX, y);
+  }
+
+  if (simMode === 0 || simMode === 1) {
+    const isSub = simMode === 1;
+    const col = isSub ? cfg.colSub : cfg.colMaster;
+    const maxDb = isSub ? cfg.subMaxDb : cfg.masterMaxDb;
+    const shownDb = Math.min(db, maxDb);
+    const frac = Math.max(0, Math.min(1, (shownDb - (-60)) / (maxDb - (-60))));
+
+    fillArcRing(118, 106, ARC_START, ARC_START + ARC_SWEEP, cfg.colTrack);
+    if (frac > 0.005) {
+      fillArcRing(118, 106, ARC_START, ARC_START + ARC_SWEEP * frac, (!isSub && muted) ? C_ERR : col);
+    }
+
+    ctx.font = '700 16px "DejaVu Sans", system-ui, sans-serif';
+    ctx.fillStyle = col;
+    ctx.fillText(isSub ? fmtSubHeader(cfg.subChMask) : "MASTER", CX, 46);
+
+    const dbStr = (shownDb > 0 ? "+" : "") + (Number.isInteger(shownDb) ? String(shownDb) : shownDb.toFixed(1));
+    ctx.font = '700 58px "DejaVu Sans", system-ui, sans-serif';
+    ctx.fillStyle = (!isSub && muted) ? C_DIM : cfg.colFg;
+    ctx.fillText(dbStr, CX, 112);
+
+    const voltUnder = cfg.voltageEnabled && cfg.voltagePos === 2;
+    if (!voltUnder) {
+      ctx.font = '600 16px "DejaVu Sans", system-ui, sans-serif';
+      ctx.fillStyle = C_DIM;
+      ctx.fillText("dB", CX, 158);
+    }
+
+    const topOccupied = (!isSub && muted);
+    if (topOccupied) {
+      ctx.fillStyle = C_ERR;
+      ctx.beginPath();
+      ctx.roundRect(CX - 52, 56, 104, 24, 6);
+      ctx.fill();
+      ctx.font = '700 15px "DejaVu Sans", system-ui, sans-serif';
+      ctx.fillStyle = cfg.colFg;
+      ctx.fillText("MUTED", CX, 68);
+    }
+
+    if (cfg.voltageEnabled && !(cfg.voltagePos === 1 && topOccupied)) {
+      drawVoltage(true);
+    }
+  } else if (simMode === 2) {
+    // MEMORY
+    const seg = ARC_SWEEP / 6;
+    for (let i = 0; i < 6; i++) {
+      const a0 = ARC_START + seg * i + 2;
+      const a1 = ARC_START + seg * (i + 1) - 2;
+      const col = (i === simMemIdx) ? cfg.colMem : (i === 0 ? C_OK : cfg.colTrack);
+      fillArcRing(118, i === simMemIdx ? 102 : 108, a0, a1, col);
+    }
+    ctx.font = '700 16px "DejaVu Sans", system-ui, sans-serif';
+    ctx.fillStyle = cfg.colMem;
+    ctx.fillText("MEMORY", CX, 46);
+    ctx.font = '700 12px "DejaVu Sans", system-ui, sans-serif';
+    ctx.fillStyle = simMemIdx === 0 ? C_OK : C_DIM;
+    ctx.fillText(simMemIdx === 0 ? "current" : "tap to load", CX, 70);
+    ctx.font = '700 60px "DejaVu Sans", system-ui, sans-serif';
+    ctx.fillStyle = cfg.colFg;
+    ctx.fillText(String(simMemIdx + 1), CX, 108);
+    const customLabel = (cfg.memNames && cfg.memNames[simMemIdx] && cfg.memNames[simMemIdx].trim())
+      || (dspReadNames[simMemIdx] && dspReadNames[simMemIdx] !== String(simMemIdx + 1) ? dspReadNames[simMemIdx] : "")
+      || `Memory ${simMemIdx + 1}`;
+    ctx.font = '600 16px "DejaVu Sans", system-ui, sans-serif';
+    ctx.fillStyle = cfg.colFg;
+    ctx.fillText(customLabel, CX, 152);
+    if (cfg.voltageEnabled && cfg.voltagePos === 0) drawVoltage(false);
+  } else {
+    // ANDROID / USB MEDIA
+    fillArcRing(118, 106, ARC_START, ARC_START + ARC_SWEEP, cfg.colTrack);
+    fillArcRing(118, 108, ARC_START, ARC_START + ARC_SWEEP, cfg.colMedia);
+    ctx.font = '700 15px "DejaVu Sans", system-ui, sans-serif';
+    ctx.fillStyle = cfg.colMedia;
+    ctx.fillText(cfg.mediaTransport === 0 ? "USB MEDIA" : "ANDROID MEDIA", CX, 48);
+    ctx.font = '700 24px "DejaVu Sans", system-ui, sans-serif';
+    ctx.fillStyle = cfg.colFg;
+    ctx.fillText("VOLUME", CX, 104);
+    ctx.font = '600 12px "DejaVu Sans", system-ui, sans-serif';
+    ctx.fillStyle = C_DIM;
+    ctx.fillText("Turn knob for volume", CX, 134);
+    if (!(cfg.voltageEnabled && cfg.voltagePos === 2)) {
+      const hint = cfg.mediaLongAction === 0 ? "Hold: Play/Pause"
+                 : cfg.mediaLongAction === 1 ? "Hold: Media Mute" : "Hold: DSP Mute";
+      ctx.fillText(hint, CX, 158);
+    }
+    const statusTxt = cfg.mediaTransport === 0 ? "USB Ready"
+                    : cfg.mediaTransport === 1 ? "BLE Ready" : "USB + BLE";
+    ctx.font = '700 16px "DejaVu Sans", system-ui, sans-serif';
+    ctx.fillStyle = C_OK;
+    ctx.beginPath(); ctx.arc(CX - 54, 184, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillText(statusTxt, CX + 6, 184);
+    if (cfg.voltageEnabled) drawVoltage(true);
+  }
+
+  // Dynamic mode dots in configured modeOrder
+  const modeCols = [cfg.colMaster, cfg.colSub, cfg.colMem, cfg.colMedia];
+  const vis = sanitizeModeOrder(cfg.modeOrder).filter((m) => (cfg.enabledModes & (1 << m)) !== 0);
+  if (vis.length > 1) {
+    const x0 = CX - ((vis.length - 1) * 16) / 2;
+    vis.forEach((m, idx) => {
+      const x = x0 + idx * 16;
+      ctx.beginPath();
+      if (m === simMode) {
+        ctx.arc(x, 24, 5, 0, Math.PI * 2);
+        ctx.fillStyle = modeCols[m];
+        ctx.fill();
+      } else {
+        ctx.arc(x, 24, 4, 0, Math.PI * 2);
+        ctx.strokeStyle = cfg.colTrack;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    });
+  }
+
+  // DSP status line (for DSP modes)
+  if (simMode !== 3) {
+    ctx.font = '700 16px "DejaVu Sans", system-ui, sans-serif';
+    ctx.fillStyle = C_OK;
+    ctx.beginPath(); ctx.arc(CX - 52, 184, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillText("Connected", CX + 6, 184);
+  }
+
+  // Dimmed brightness overlay simulation
+  if (dimmed) {
+    const alpha = Math.max(0.05, Math.min(0.88, 1 - (cfg.brightnessDim / Math.max(10, cfg.brightness))));
+    ctx.fillStyle = `rgba(0,0,0,${alpha.toFixed(2)})`;
+    ctx.fillRect(0, 0, 240, 240);
+  }
+
+  ctx.restore();
+}
+
+// ---- WEBSERIAL TRANSPORT ----
+function setConnectedUi(isConn, text, cls) {
+  connected = isConn;
+  const b = $("connBadge");
+  b.className = "badge " + (cls || "");
+  b.innerHTML = `<span class="dot"></span>${text}`;
+  $("btnConnect").textContent = isConn ? "Disconnect USB" : "Connect USB Dial";
+  ["btnSave","btnSaveExit","btnScan","btnTestDsp","btnForgetDsp","btnClearBonds","btnBootloader"].forEach((id) => {
+    $(id).disabled = !isConn;
+  });
+}
+
+function updateDeviceMeta(resp) {
+  if (typeof resp.dspAddr === "string") {
+    savedDspAddr = resp.dspAddr;
+    savedDspType = resp.dspType || 0;
+    $("savedDspLbl").textContent = savedDspAddr
+      ? `${savedDspAddr} (type ${savedDspType})`
+      : "(Auto-scan — none saved)";
+  }
+  if (typeof resp.bonds === "number") {
+    $("bondCountLbl").textContent = String(resp.bonds);
+  }
+  if (resp.settings) {
+    cfg = { ...DEFAULTS, ...resp.settings };
+    syncFormFromCfg();
+    drawSim();
+  }
+}
+
+async function sendCmd(obj, timeoutMs = 15000) {
+  if (!writer) throw new Error("Not connected");
+  const cmdName = obj.cmd;
+  const line = JSON.stringify(obj) + "\n";
+  appendLog("> " + line.trim());
+  const enc = new TextEncoder();
+  const prom = new Promise((resolve, reject) => {
+    const t = setTimeout(() => {
+      pendingCmds.delete(cmdName);
+      reject(new Error(`Timeout waiting for "${cmdName}" response`));
+    }, timeoutMs);
+    pendingCmds.set(cmdName, { resolve: (d) => { clearTimeout(t); resolve(d); }, reject });
+  });
+  await writer.write(enc.encode(line));
+  return prom;
+}
+
+async function readLoop() {
+  const dec = new TextDecoder();
+  let buf = "";
+  readLoopRunning = true;
+  try {
+    while (reader) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, idx).replace(/\r$/, "");
+        buf = buf.slice(idx + 1);
+        if (!line) continue;
+        appendLog(line);
+        if (line.startsWith("@CFG ")) {
+          try {
+            const msg = JSON.parse(line.slice(5));
+            if (msg.cmd === "exit" && msg.reason === "button") {
+              showBanner("Dial button pressed — exited Config Mode.", "info");
+              await disconnectSerial(false);
+              return;
+            }
+            const p = pendingCmds.get(msg.cmd);
+            if (p) {
+              pendingCmds.delete(msg.cmd);
+              p.resolve(msg);
+            }
+          } catch (e) {
+            appendLog("! JSON parse error: " + e.message);
+          }
+        }
+      }
+    }
+  } catch (e) {
+    if (connected) appendLog("! Serial read error: " + e.message);
+  } finally {
+    readLoopRunning = false;
+  }
+}
+
+async function connectSerial() {
+  if (!("serial" in navigator)) {
+    showBanner("Web Serial API is not supported in this browser. Please open this page in Chrome or Edge.", "err");
+    return;
+  }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+    writer = port.writable.getWriter();
+    reader = port.readable.getReader();
+    readLoop();
+    setConnectedUi(false, "Handshaking...", "warn");
+    const resp = await sendCmd({ cmd: "hello" }, 5000);
+    updateDeviceMeta(resp);
+    setConnectedUi(true, `Connected — Config Mode (FW ${resp.fw || "?"})`, "ok");
+    showBanner("Connected to SixTen Dial! BLE is paused while configuring. Click 'Save & Exit Config' when done.", "ok");
+  } catch (e) {
+    showBanner("Connection failed: " + e.message, "err");
+    await disconnectSerial(false);
+  }
+}
+
+async function disconnectSerial(sendExit = true) {
+  try {
+    if (sendExit && writer && connected) {
+      await sendCmd({ cmd: "exit" }, 3000).catch(() => {});
+    }
+  } catch {}
+  try { if (reader) { await reader.cancel(); reader.releaseLock(); } } catch {}
+  try { if (writer) { writer.releaseLock(); } } catch {}
+  try { if (port) { await port.close(); } } catch {}
+  port = null; reader = null; writer = null;
+  pendingCmds.forEach((p) => p.reject(new Error("Disconnected")));
+  pendingCmds.clear();
+  setConnectedUi(false, "Disconnected (Preview Mode)", "");
+}
+
+// ---- BUTTON HANDLERS ----
+$("btnConnect").onclick = () => connected ? disconnectSerial(true) : connectSerial();
+
+$("btnSave").onclick = async () => {
+  try {
+    const resp = await sendCmd({ cmd: "set", settings: cfg }, 6000);
+    updateDeviceMeta(resp);
+    showBanner("Settings saved to Dial NVS flash!", "ok");
+  } catch (e) { showBanner("Save failed: " + e.message, "err"); }
+};
+
+$("btnSaveExit").onclick = async () => {
+  try {
+    const resp = await sendCmd({ cmd: "set", settings: cfg }, 6000);
+    updateDeviceMeta(resp);
+    await disconnectSerial(true);
+    showBanner("Settings saved and Config Mode exited — Dial is resuming BLE operation!", "ok");
+  } catch (e) { showBanner("Save & Exit failed: " + e.message, "err"); }
+};
+
+$("btnReset").onclick = async () => {
+  if (!confirm("Reset all settings to factory defaults?")) return;
+  if (connected) {
+    try {
+      const resp = await sendCmd({ cmd: "reset" }, 6000);
+      updateDeviceMeta(resp);
+      showBanner("Dial reset to factory defaults.", "info");
+    } catch (e) { showBanner("Reset failed: " + e.message, "err"); }
+  } else {
+    cfg = { ...DEFAULTS };
+    syncFormFromCfg();
+    drawSim();
+    showBanner("Preview reset to defaults.", "info");
+  }
+};
+
+$("btnScan").onclick = async () => {
+  const list = $("devList");
+  list.innerHTML = `<div class="muted">Scanning nearby BLE devices (${(cfg.scanMs / 1000).toFixed(1)} s)...</div>`;
+  $("btnScan").disabled = true;
+  try {
+    const resp = await sendCmd({ cmd: "scan", ms: cfg.scanMs, all: $("chkScanAll").checked }, cfg.scanMs + 8000);
+    const devs = resp.devices || [];
+    if (!devs.length) {
+      list.innerHTML = `<div class="muted">No matching BLE devices found. Check that the DSP is powered on and your phone's B2 app is disconnected, or check "Show all nearby BLE devices".</div>`;
+    } else {
+      list.innerHTML = "";
+      devs.forEach((d) => {
+        const row = document.createElement("div");
+        row.className = "dev-row" + (d.match ? " match" : "");
+        row.innerHTML = `
+          <div>
+            <div><strong>${d.name || "(Unnamed BLE Device)"}</strong>
+              ${d.match ? '<span class="badge ok" style="margin-left:6px;padding:1px 7px">SixTen / AE30</span>' : ''}
+            </div>
+            <div class="mac">${d.addr} &bull; type ${d.type} &bull; ${d.rssi} dBm</div>
+          </div>
+          <div class="toolbar">
+            <button class="sm primary">Select &amp; Save</button>
+            <button class="sm">Test</button>
+          </div>
+        `;
+        const [btnSel, btnTst] = row.querySelectorAll("button");
+        btnSel.onclick = async () => {
+          try {
+            const r = await sendCmd({ cmd: "set_dsp", addr: d.addr, type: d.type }, 5000);
+            updateDeviceMeta(r);
+            showBanner(`Saved DSP ${d.name || d.addr} (${d.addr})`, "ok");
+          } catch (e) { showBanner("Save DSP failed: " + e.message, "err"); }
+        };
+        btnTst.onclick = () => runTestDsp(d.addr, d.type);
+        list.appendChild(row);
+      });
+    }
+  } catch (e) {
+    list.innerHTML = "";
+    showBanner("Scan failed: " + e.message, "err");
+  } finally {
+    if (connected) $("btnScan").disabled = false;
+  }
+};
+
+async function runTestDsp(addr, type) {
+  const box = $("testRes");
+  box.className = "test-res show";
+  box.style.background = "var(--accent-dim)";
+  box.style.borderColor = "rgba(0,212,255,0.4)";
+  box.style.color = "#bae6fd";
+  box.textContent = `Connecting to ${addr || savedDspAddr || "(saved DSP)"} and verifying SixTen handshake...`;
+  $("btnTestDsp").disabled = true;
+  try {
+    const payload = addr ? { cmd: "test_dsp", addr, type: type || 0 } : { cmd: "test_dsp" };
+    const r = await sendCmd(payload, cfg.bleConnectTimeoutMs + 10000);
+    box.style = "";
+    if (r.ok) {
+      box.className = "test-res show ok";
+      const parts = [`Verified SixTen DSP (ProId 0x${r.proid}, FW ${r.fw})`];
+      if (typeof r.voltageCv === "number") parts.push(`Voltage: ${(r.voltageCv / 100).toFixed(2)} V`);
+      if (typeof r.masterCdb === "number") {
+        const mdb = (r.masterCdb / 100).toFixed(1);
+        parts.push(`Master: ${r.masterCdb > 0 ? "+" : ""}${mdb} dB${r.masterMute ? " (MUTED)" : ""}`);
+      }
+      if (Array.isArray(r.dspNames) && r.dspNames.length === 6) {
+        dspReadNames = r.dspNames;
+        syncFormFromCfg();
+        drawSim();
+        const nonEmpty = r.dspNames.filter(Boolean);
+        if (nonEmpty.length) parts.push(`DSP Presets: ${nonEmpty.join(", ")}`);
+      }
+      box.textContent = parts.join("  •  ");
+    } else {
+      box.className = "test-res show err";
+      box.textContent = "Test Connect Failed: " + (r.error || "Unknown error");
+    }
+  } catch (e) {
+    box.style = "";
+    box.className = "test-res show err";
+    box.textContent = "Test Connect Error: " + e.message;
+  } finally {
+    if (connected) $("btnTestDsp").disabled = false;
+  }
+}
+
+$("btnTestDsp").onclick = () => runTestDsp(null, 0);
+
+$("btnForgetDsp").onclick = async () => {
+  try {
+    const r = await sendCmd({ cmd: "forget_dsp" }, 5000);
+    updateDeviceMeta(r);
+    showBanner("Saved DSP cleared — Dial will auto-scan on next connect.", "info");
+  } catch (e) { showBanner("Forget DSP failed: " + e.message, "err"); }
+};
+
+$("btnClearBonds").onclick = async () => {
+  if (!confirm("Delete all paired Android Bluetooth bonds from the Dial?")) return;
+  try {
+    const r = await sendCmd({ cmd: "clear_bonds" }, 5000);
+    updateDeviceMeta(r);
+    showBanner("Android Bluetooth bonds cleared. Also remove 'SixTen Dial' from your phone's Bluetooth settings before re-pairing.", "info");
+  } catch (e) { showBanner("Clear bonds failed: " + e.message, "err"); }
+};
+
+$("btnBootloader").onclick = async () => {
+  if (!confirm("Reboot the Dial into ESP32-S3 bootloader (download) mode for flashing?")) return;
+  try {
+    await sendCmd({ cmd: "bootloader" }, 3000);
+  } catch {}
+  await disconnectSerial(false);
+  showBanner("Dial rebooted into Bootloader Mode — ready to run 'python -m platformio run -t upload'!", "ok");
+};
+
+$("btnExport").onclick = () => {
+  const blob = new Blob([JSON.stringify(cfg, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "sixten-dial-settings.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+$("btnImport").onclick = () => $("fileImport").click();
+$("fileImport").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const parsed = JSON.parse(await f.text());
+    cfg = { ...DEFAULTS, ...parsed };
+    syncFormFromCfg();
+    drawSim();
+    showBanner("Settings imported into form. Click 'Save to Dial' to flash them.", "ok");
+  } catch (err) {
+    showBanner("Invalid JSON file: " + err.message, "err");
+  }
+  e.target.value = "";
+};
+
+// Boot UI
+initDynamicUi();
+bindInputs();
+syncFormFromCfg();
+drawSim();
+
+// Note for local file:// usage (ESP Web Tools requires HTTPS or http://localhost to fetch manifest.json)
+if (location.protocol === "file:") {
+  const fh = $("flashHint");
+  if (fh) {
+    fh.innerHTML += '<br><span style="color:var(--warn)">Note: Opened via local file:// — 1-click browser flashing requires the GitHub Pages HTTPS link (or a local HTTP server). USB configuration above works offline anytime.</span>';
+  }
+}
+</script>
+</body>
+</html>

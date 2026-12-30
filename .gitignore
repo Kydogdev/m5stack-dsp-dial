@@ -1,0 +1,24 @@
+# PlatformIO build artifacts & downloaded libraries
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# PC host test build outputs (MSVC)
+host_test/out/
+*.exe
+*.obj
+*.pdb
+*.ilk
+
+# Local factory flash backup (8 MB proprietary dump)
+factory-backup/
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Editor / OS junk
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
