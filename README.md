@@ -4,6 +4,8 @@ Firmware and browser-based USB configurator for the **M5Stack Dial** (ESP32-S3 /
 
 > **Web Flasher & Configurator:** Open **[kydogdev.github.io/m5stack-dsp-dial](https://kydogdev.github.io/m5stack-dsp-dial/)** in Chrome or Edge to flash and configure your M5Dial right from the browser.
 >
+> **Full Tuning Apps (Windows, macOS, Android & iOS):** Looking for EQ, crossovers, time alignment, REW Auto-EQ, and mixer tuning? See **[b2-dsp-control](https://github.com/Kydogdev/b2-dsp-control)**.
+>
 > **New to the M5Dial?** Start with the step-by-step **[Setup & User Guide](SETUP_GUIDE.md)** covering first-time flashing, configuring via Chrome/Edge, daily car controls, and hands-free future updates.
 
 ## Highlights
