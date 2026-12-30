@@ -790,9 +790,9 @@
           <input id="dspPrefix" type="text" maxlength="23" value="Car Music">
         </div>
         <div class="field">
-          <label>Accepted DSP ProId (Hex)</label>
-          <input id="allowedProid" type="text" maxlength="6" value="F135" placeholder="F135 or 0000 for Any">
-          <span class="hint">F135 = SixTen. Set to 0000 (or your Six12's ProId shown by Test Connect) to allow a Six12 with a different ProId.</span>
+          <label>Accepted DSP ProId</label>
+          <input id="allowedProid" type="text" maxlength="6" value="AUTO" placeholder="AUTO, F135, F137, or 0000">
+          <span class="hint">AUTO = SixTen (F135) &amp; Six Twelve (F137). Use 0000 for Any, or a specific 4-digit hex ProId.</span>
         </div>
         <div class="field">
           <label>BLE Scan Duration <span class="val" id="scanMsLbl">3.0 s</span></label>
@@ -883,7 +883,7 @@ const DEFAULTS = {
   longPressMs: 700,
   memNames: ["", "", "", "", "", ""],
   dspPrefix: "Car Music",
-  allowedProid: "F135",
+  allowedProid: "AUTO",
   scanMs: 3000,
   bleConnectTimeoutMs: 7000,
   linkConnectTimeoutMs: 15000
@@ -1194,7 +1194,7 @@ function syncFormFromCfg() {
   $("longPressLbl").textContent = cfg.longPressMs + " ms";
 
   $("dspPrefix").value = cfg.dspPrefix;
-  $("allowedProid").value = cfg.allowedProid || "0000";
+  $("allowedProid").value = cfg.allowedProid || "AUTO";
   $("scanMs").value = cfg.scanMs;
   $("scanMsLbl").textContent = (cfg.scanMs / 1000).toFixed(1) + " s";
   $("bleConnectTimeoutMs").value = cfg.bleConnectTimeoutMs;
@@ -1683,7 +1683,8 @@ async function runTestDsp(addr, type) {
     box.style = "";
     if (r.ok) {
       box.className = "test-res show ok";
-      const parts = [`Verified SixTen DSP (ProId 0x${r.proid}, FW ${r.fw})`];
+      const model = r.proid === "F137" ? "Six Twelve" : (r.proid === "F135" ? "SixTen" : "DSP");
+      const parts = [`Verified ${model} (ProId 0x${r.proid}, FW ${r.fw})`];
       if (typeof r.voltageCv === "number") parts.push(`Voltage: ${(r.voltageCv / 100).toFixed(2)} V`);
       if (typeof r.masterCdb === "number") {
         const mdb = (r.masterCdb / 100).toFixed(1);

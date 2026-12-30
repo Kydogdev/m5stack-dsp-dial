@@ -177,8 +177,10 @@ void Link::onFrame(const Frame& f) {
       attemptFailed(ConnectFail::Error, "bad device-info reply");
       return;
     }
-    bool proidOk = (cfg_.allowedProid == 0) ? (info.proid != 0 && info.proid != BROADCAST)
-                                            : (info.proid == cfg_.allowedProid);
+    bool proidOk = false;
+    if (cfg_.allowedProid == PROID_AUTO) proidOk = isKnownProid(info.proid);
+    else if (cfg_.allowedProid == 0) proidOk = (info.proid != 0 && info.proid != BROADCAST);
+    else proidOk = (info.proid == cfg_.allowedProid);
     if (!proidOk || (knownProid_ && info.proid != knownProid_)) {
       char d[48];
       snprintf(d, sizeof d, "ProId %04X", (unsigned)info.proid);

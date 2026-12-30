@@ -82,7 +82,7 @@ struct LinkConfig {
   uint32_t frameGapMs = 30;
   uint32_t lateReplyWaitMs = 200;  // after a timeout, let a late reply arrive and be discarded
   size_t chunkSize = 20;
-  uint16_t allowedProid = PROID_SIXTEN;  // 0 = accept any non-zero ProId (e.g. Six12)
+  uint16_t allowedProid = PROID_AUTO;  // PROID_AUTO = SixTen (F135) + Six12 (F137), 0 = any non-zero
 };
 
 struct LinkStats {

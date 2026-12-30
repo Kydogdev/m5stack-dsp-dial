@@ -118,7 +118,9 @@ uint16_t Remote::subChMask() const {
 }
 
 uint8_t Remote::gainReadCount() const {
-  // Request 12 channels only when CH11 or CH12 is selected (Six12); keep 10 for SixTen.
+  // Read 12 channels on a Six Twelve (ProId 0xF137) or whenever CH11/CH12 is selected;
+  // otherwise keep 10 channels for SixTen (0xF135).
+  if (link_ && link_->info().proid == PROID_SIX12) return MAX_OUTPUTS;
   return (subChMask() & 0x0C00u) ? MAX_OUTPUTS : NUM_OUTPUTS;
 }
 

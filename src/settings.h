@@ -67,7 +67,7 @@ struct AppSettings {
 
   // ---- BLE / DSP ----
   char dspPrefix[24] = "Car Music";
-  uint16_t allowedProid = sixten::PROID_SIXTEN;  // 0xF135 = SixTen, 0 = accept any ProId (e.g. Six12)
+  uint16_t allowedProid = sixten::PROID_AUTO;  // 0xFFFF = SixTen (F135) + Six12 (F137), 0 = any
   uint16_t scanMs = cfg::SCAN_MS;
   uint16_t bleConnectTimeoutMs = cfg::BLE_CONNECT_TIMEOUT_MS;
   uint16_t linkConnectTimeoutMs = cfg::LINK_CONNECT_TIMEOUT_MS;

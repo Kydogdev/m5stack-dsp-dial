@@ -221,7 +221,8 @@ String AppSettings::toJson() const {
   s += ",\"dspPrefix\":"; appendJsonStr(s, dspPrefix);
   {
     char pbuf[10];
-    snprintf(pbuf, sizeof pbuf, "\"%04X\"", (unsigned)allowedProid);
+    if (allowedProid == sixten::PROID_AUTO) snprintf(pbuf, sizeof pbuf, "\"AUTO\"");
+    else snprintf(pbuf, sizeof pbuf, "\"%04X\"", (unsigned)allowedProid);
     s += ",\"allowedProid\":"; s += pbuf;
   }
   s += ",\"scanMs\":"; s += (unsigned)scanMs;
@@ -405,7 +406,9 @@ bool AppSettings::applyJson(const String& json) {
     if (getStr(j, "allowedProid", pbuf, sizeof pbuf)) {
       const char* p = pbuf;
       if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) p += 2;
-      if (!p[0]) {
+      if (strcasecmp(p, "AUTO") == 0) {
+        allowedProid = sixten::PROID_AUTO;
+      } else if (!p[0]) {
         allowedProid = 0;
       } else {
         char* end = nullptr;

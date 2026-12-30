@@ -294,12 +294,17 @@ DspTestResult BleTransport::testConnectDsp(const char* addr, uint8_t addrType,
   }
   r.proid = di.proid;
   memcpy(r.fw, di.fw, 3);
-  bool proidOk = (allowedProid == 0) ? (di.proid != 0 && di.proid != sixten::BROADCAST)
-                                     : (di.proid == allowedProid);
+  bool proidOk = false;
+  if (allowedProid == sixten::PROID_AUTO) proidOk = sixten::isKnownProid(di.proid);
+  else if (allowedProid == 0) proidOk = (di.proid != 0 && di.proid != sixten::BROADCAST);
+  else proidOk = (di.proid == allowedProid);
   if (!proidOk) {
     cleanup();
-    snprintf(r.error, sizeof r.error, "Unsupported ProId 0x%04X (expected %04X)",
-             (unsigned)di.proid, (unsigned)allowedProid);
+    if (allowedProid == sixten::PROID_AUTO)
+      snprintf(r.error, sizeof r.error, "Unsupported ProId 0x%04X (expected F135 or F137)", (unsigned)di.proid);
+    else
+      snprintf(r.error, sizeof r.error, "Unsupported ProId 0x%04X (expected %04X)",
+               (unsigned)di.proid, (unsigned)allowedProid);
     return r;
   }
 

@@ -920,18 +920,17 @@ static void test_new_config_features() {
     CHECK(t.r->mode() == Mode::Media);  // auto-returns to custom Home mode (Media)
   }
 
-  // Six12 (12-channel DSP): CH11 + CH12 subwoofer channels + custom/any ProId
+  // Six12 (12-channel DSP, ProId 0xF137): auto-accepted by default + CH11 + CH12 subwoofer channels
   {
     RemoteConfig rc = carPowerConfig();
     rc.subChMask = (1u << 10) | (1u << 11);  // CH11 + CH12
     RemoteFixture t(rc);
-    t.link->setAllowedProid(0);  // accept any non-zero ProId (e.g. a Six12 ProId)
-    t.h.dsp.proid = 0xF138;
+    t.h.dsp.proid = PROID_SIX12;  // 0xF137 accepted automatically with default PROID_AUTO
     t.h.dsp.numChannels = 12;
     t.h.dsp.gains[10] = {-400, false, true};
     t.h.dsp.gains[11] = {-600, true, false};
     CHECK(t.wakeAndSync());
-    CHECK_EQ(t.link->info().proid, 0xF138);
+    CHECK_EQ(t.link->info().proid, PROID_SIX12);
     CHECK_EQ(t.r->subPrimaryCh(), 10);
     CHECK_EQ(t.r->subOffset(), -200);
     t.r->taps(1, t.h.now);  // Sub

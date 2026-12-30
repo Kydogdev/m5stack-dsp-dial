@@ -67,7 +67,7 @@ All settings are saved permanently in the Dial's flash memory (NVS) — no editi
 - Click **Scan for DSPs** — your DSP should appear as `Car Music(BLE)` with a **`SixTen / AE30`** badge.
 - Click **Select & Save** to lock the Dial to that DSP's Bluetooth address (or click **Forget DSP** anytime to return to auto-scan).
 - Click **Test Connect** to verify the handshake right from the page — it reports the DSP's ProId, firmware version, live battery voltage, master volume, and reads any preset names stored in your DSP.
-- **Six12 Users:** If **Test Connect** reports a different 4-digit hex ProId than `F135`, enter that hex ProId (or `0000` to accept any) under **Section 8 → Accepted DSP ProId (Hex)**.
+- **Six12 (Six Twelve) Users:** Both SixTen (`0xF135`, 10 ch) and Six Twelve (`0xF137`, 12 ch) are accepted automatically out of the box (`AUTO`). If a future revision ever uses a different ProId, enter it (or `0000` for Any) under **Section 8 → Accepted DSP ProId**.
 
 #### 2. Click-Through Features, Order & Android Media Controller
 - **Enable / Disable & Reorder Modes:** Check or uncheck **Master Volume**, **Subwoofer**, **Memory Presets**, and **Android Media (USB / BLE)**. Drag rows (or use **↑ / ↓**) to set the exact tap-cycle order.

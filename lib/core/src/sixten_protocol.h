@@ -11,6 +11,9 @@ constexpr uint8_t SYNC = 0x55;
 constexpr uint8_t HOST_B1 = 0xFF;
 constexpr uint16_t BROADCAST = 0xFFFF;
 constexpr uint16_t PROID_SIXTEN = 0xF135;
+constexpr uint16_t PROID_SIX12 = 0xF137;
+constexpr uint16_t PROID_AUTO = 0xFFFF;  // accept both SixTen (0xF135) and Six Twelve (0xF137)
+inline bool isKnownProid(uint16_t id) { return id == PROID_SIXTEN || id == PROID_SIX12; }
 constexpr size_t HEADER_LEN = 8;
 constexpr size_t MAX_PAYLOAD = 600;  // largest real reply is 252 bytes; anything bigger is garbage
 constexpr size_t MAX_FRAME = HEADER_LEN + MAX_PAYLOAD + 2;
